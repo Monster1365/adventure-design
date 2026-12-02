@@ -2046,8 +2046,13 @@ button.info {
   margin-top: 16px;
 }
 /* 홈: 주문 중심 기본 버튼 */
-.home-foot {
+.foot.home-foot {
   padding-bottom: 12px;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 /* 혼잡도: 계산 근거와 예시값 표시 */
 .note.basis {
