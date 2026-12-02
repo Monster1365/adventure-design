@@ -28,7 +28,6 @@ const PROTECTED = [
   "home",
   "menu",
   "cart",
-  "pay",
   "done",
   "history",
   "me",
@@ -389,16 +388,17 @@ function renderCrowd() {
   $("#gS").textContent = lv.label;
   $("#gS").className = `lv-${lv.key}`;
   $("#appOrders").textContent = crowd.appOrders;
-  // 그래프: 오늘 시간대별 누적 주문 수 = 그 시각의 혼잡도
-  const first = crowd.hourly[0]?.hour ?? crowd.hourNow;
-  const start = Math.min(11, first, crowd.hourNow);
-  const by = Object.fromEntries(crowd.hourly.map((h) => [h.hour, h.count]));
-  let cum = 0;
+  $("#gBasis").innerHTML =
+    `최근 ${crowd.windowMinutes}분 주문 ${crowd.recentOrders}건 ÷ 이용 가능 좌석 ${crowd.capacity}석 · ${crowd.updatedAt} 기준` +
+    `<br>이용 가능 좌석 = 전체 좌석 ${crowd.seatCount}석(추정치) × 50%`;
+  // 그래프: 오늘 30분 칸별 혼잡도, 마지막 점은 지금(최근 30분) 혼잡도
+  const slotLabel = (n) => `${Math.floor(n / 2)}시${n % 2 ? " 30분" : ""}`;
+  const first = crowd.slots[0]?.slot ?? crowd.slotNow;
+  const start = Math.min(22, first, crowd.slotNow); // 22 = 11시
+  const by = Object.fromEntries(crowd.slots.map((x) => [x.slot, x.percent]));
   const pts = [];
-  for (let h = start; h <= crowd.hourNow; h++) {
-    cum += by[h] || 0;
-    pts.push(Math.min(100, Math.round((cum / crowd.max) * 100)));
-  }
+  for (let n = start; n < crowd.slotNow; n++) pts.push(by[n] || 0);
+  pts.push(p);
   if (pts.length === 1) pts.unshift(pts[0]);
   const xy = pts.map((v, i) => [8 + (i * 284) / (pts.length - 1), 120 - v]);
   const line = "M" + xy.map(([x, y]) => `${x.toFixed(1)} ${y}`).join(" ");
@@ -407,10 +407,10 @@ function renderCrowd() {
   const [lx, ly] = xy[xy.length - 1];
   $("#gDot").setAttribute("cx", lx.toFixed(1));
   $("#gDot").setAttribute("cy", ly);
-  $("#gStart").textContent = `${start}시`;
+  $("#gStart").textContent = slotLabel(start);
   $("#graph").setAttribute(
     "aria-label",
-    `${start}시부터 현재까지 혼잡도, 지금 ${p}%`,
+    `${slotLabel(start)}부터 30분 단위 혼잡도, 지금 ${p}%`,
   );
 }
 
@@ -530,11 +530,9 @@ function render() {
   );
   renderMenu();
   const c = count();
-  $("#fab").classList.toggle("hide", !c);
-  $("#bdg").textContent = c;
   const ob = $("#orderBtn");
   ob.disabled = !c;
-  ob.textContent = c ? `${won(total())} 주문하기` : "메뉴를 담아주세요";
+  ob.textContent = c ? `장바구니 ${c}개 · ${won(total())}` : "메뉴를 담아주세요";
   // 장바구니 미리보기: 메뉴별 수량 조절 + 전체 삭제
   $("#shList").innerHTML =
     lines()
@@ -562,15 +560,15 @@ function render() {
     b.textContent = confirmClear ? "한 번 더 누르면 모두 삭제돼요" : "전체 삭제";
   });
   if (!c) closeSheet();
-  $("#cartTotal").textContent = $("#payTotal").textContent = won(total());
-  $("#toPay").disabled = !c;
+  $("#cartTotal").textContent = won(total());
+  $("#payBox").hidden = !c;
   $("#payOpts").innerHTML = PAY.map(
     (p, i) =>
       `<button class="opt" role="radio" aria-checked="${i === pay}" data-pay="${i}"><i></i>${p}</button>`,
   ).join("");
   const pb = $("#placeBtn");
   pb.disabled = busy || !c;
-  pb.textContent = busy ? "주문하는 중…" : "주문하기";
+  pb.textContent = busy ? "주문하는 중…" : c ? `${won(total())} 주문하기` : "주문하기";
   renderOrders();
   renderStats();
   renderWrite();
@@ -894,7 +892,7 @@ document.addEventListener("click", (e) => {
     return renderRv();
   }
   if ("rvdel" in d) return deleteRv();
-  if (t.id === "fab") {
+  if (t.id === "orderBtn") {
     $("#sheet").classList.add("on");
     $("#dim").classList.add("on");
   }

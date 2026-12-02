@@ -62,10 +62,20 @@ test/api.test.js   통합 테스트
 
 `api/index.js` 가 Express 앱을 서버리스 함수로 내보내고, `vercel.json` 이 `/api/*` 요청을 그쪽으로 보낸다. 화면은 `public/` 이 정적으로 서빙된다.
 
-- 환경변수: `DATABASE_URL`, `BASE_URL=https://<배포 도메인>`, `COOKIE_SECURE=1`, 사용할 공급자의 `*_CLIENT_ID` / `*_CLIENT_SECRET`
+- 환경변수: `DATABASE_URL`, `BASE_URL=https://<배포 도메인>`, `COOKIE_SECURE=1`, 사용할 공급자의 `*_CLIENT_ID` / `*_CLIENT_SECRET`, `SEAT_COUNT`(선택, 혼잡도 참고)
 - `DATABASE_URL` 은 서버리스용 **풀링(pooled) 연결 문자열**을 권장한다 (Neon: 호스트에 `-pooler`, Supabase: Transaction pooler). 인스턴스당 연결은 최대 3개.
 - 각 공급자 콘솔에 `https://<배포 도메인>/api/auth/<provider>/callback` 을 Redirect URI 로 등록
 - 환경변수를 바꾸면 다시 배포해야 적용된다
+
+## 혼잡도
+
+혼잡도 = **최근 30분 앱 주문 수 ÷ 이용 가능 좌석**이며 100%에서 멈춘다(취소 주문 제외).
+
+- 이용 가능 좌석 = 전체 좌석 × 50%. 한 사람이 옆자리를 비워 두 자리를 쓴다고 본다.
+- 전체 좌석 수는 아직 확인 전이라 `SEAT_COUNT` 환경변수로 둔다. 기본값은 200(이용 가능 100석)이다.
+- 혼잡도 화면에는 계산 근거(최근 30분 주문 수, 이용 가능 좌석, 기준 시각)와 오늘 30분 단위 그래프가 나온다.
+- "오늘 전체 주문" 카드의 앱 주문수와 메뉴별 주문 건수는 오늘(한국 시간) 누적이며 자정에 초기화된다.
+- 키오스크 주문수·여석은 연동할 데이터가 없어 "예시"로 표시한 고정값이다.
 
 ## 식품 정보 (알레르기 · 원산지)
 
@@ -83,6 +93,7 @@ test/api.test.js   통합 테스트
 | GET | `/api/menus?sort=` | | `default` `price_asc` `price_desc` `rating_desc` `rating_asc` |
 | GET | `/api/menus/:id/reviews` | | 메뉴, 리뷰(최신순), 내 작성 가능 여부 |
 | GET | `/api/stats/menu-orders` | | 오늘(한국 시간) 전체 · 카테고리별 · 메뉴별 주문 건수와 수량 (취소 제외, 자정 초기화) |
+| GET | `/api/crowd` | | 혼잡도(최근 30분 기준)와 계산 근거, 오늘 30분 단위 그래프, 오늘 앱 주문 수 |
 | GET | `/api/food-info` | | 메뉴별 알레르기 · 코너별 원산지 |
 | GET/POST | `/api/orders` | ✔ | 내 주문 목록 / 주문 생성 |
 | POST | `/api/orders/:id/reorder` | ✔ | `{cart}` 에 과거 주문을 합친 장바구니 반환 |

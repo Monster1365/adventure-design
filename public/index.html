@@ -88,65 +88,8 @@
               </div>
             </div>
           </button>
+          <button class="btn go-order" data-go="menu">메뉴 고르고 주문하기</button>
           <div class="rows">
-            <button class="row" data-go="menu">
-              <span class="ic"
-                ><svg
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                >
-                  <path
-                    d="M7 3v8M4 3v5a3 3 0 0 0 6 0V3M7 11v10M17 21V3c-2.5 1.5-3.5 4-3.5 7.5V14H17"
-                  /></svg
-              ></span>
-              <div>
-                <b>메뉴 고르기</b><span>오늘의 메뉴를 보고 바로 주문해요</span>
-              </div>
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-              >
-                <path d="m9 6 6 6-6 6" />
-              </svg>
-            </button>
-            <button class="row" data-go="history">
-              <span class="ic"
-                ><svg
-                  width="24"
-                  height="24"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                >
-                  <path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" />
-                  <path d="M9 8h6M9 12h6" /></svg
-              ></span>
-              <div><b>주문내역</b><span>지난 주문을 다시 담아요</span></div>
-              <svg
-                width="20"
-                height="20"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.5"
-                stroke-linecap="round"
-              >
-                <path d="m9 6 6 6-6 6" />
-              </svg>
-            </button>
             <button class="row" data-go="write">
               <span class="ic"
                 ><svg
@@ -244,24 +187,8 @@
           </label>
         </div>
         <div class="body" id="list"></div>
-        <button class="fab hide" id="fab" aria-label="장바구니 열기">
-          <svg
-            width="26"
-            height="26"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          >
-            <circle cx="9" cy="20" r="1.5" />
-            <circle cx="18" cy="20" r="1.5" />
-            <path d="M2 3h3l2.5 12h11L21 7H6" /></svg
-          ><span class="bdg" id="bdg">0</span>
-        </button>
         <div class="foot">
-          <button class="btn" id="orderBtn" data-go="cart" disabled>
+          <button class="btn" id="orderBtn" aria-haspopup="dialog" disabled>
             메뉴를 담아주세요
           </button>
         </div>
@@ -293,7 +220,7 @@
           </div>
           <div id="shList"></div>
           <button class="btn" style="margin-top: 8px" data-go="cart">
-            장바구니 보기
+            주문하러 가기
           </button>
         </div>
       </section>
@@ -313,57 +240,24 @@
               <path d="M15 5l-7 7 7 7" />
             </svg>
           </button>
-          <h1>장바구니</h1>
+          <h1>장바구니 · 결제</h1>
         </div>
-        <div class="body" id="cartList"></div>
+        <div class="body">
+          <div id="cartList"></div>
+          <div id="payBox">
+            <p class="lab">결제수단</p>
+            <div
+              class="pay"
+              role="radiogroup"
+              aria-label="결제수단"
+              id="payOpts"
+            ></div>
+          </div>
+        </div>
         <div class="foot">
           <div class="total">
             <span>총 결제 금액</span><b id="cartTotal">0원</b>
           </div>
-          <button class="btn" data-go="pay" id="toPay">결제하기</button>
-        </div>
-      </section>
-
-      <section class="scr" id="pay">
-        <div class="top">
-          <button class="ib" data-back="cart" aria-label="뒤로">
-            <svg
-              width="24"
-              height="24"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.2"
-              stroke-linecap="round"
-            >
-              <path d="M15 5l-7 7 7 7" />
-            </svg>
-          </button>
-          <h1>결제</h1>
-        </div>
-        <div class="body">
-          <p class="lab">결제수단</p>
-          <div
-            class="pay"
-            role="radiogroup"
-            aria-label="결제수단"
-            id="payOpts"
-          ></div>
-          <div
-            class="card"
-            style="
-              margin-top: 14px;
-              display: flex;
-              justify-content: space-between;
-              align-items: baseline;
-            "
-          >
-            <span style="color: var(--sub); font-weight: 700; font-size: 15px"
-              >총 결제 금액</span
-            ><b id="payTotal" style="font-size: 24px; font-weight: 800">0원</b>
-          </div>
-        </div>
-        <div class="foot">
           <button class="btn" id="placeBtn">주문하기</button>
         </div>
       </section>
@@ -454,6 +348,7 @@
                 <small id="gS">확인 중</small>
               </div>
             </div>
+            <p class="note basis" id="gBasis">계산 근거를 불러오는 중…</p>
           </div>
           <div class="card">
             <h2>혼잡도 그래프</h2>
@@ -499,11 +394,13 @@
             <h2>오늘 전체 주문</h2>
             <div class="stats">
               <div><span>앱 주문수</span><b id="appOrders">–</b></div>
-              <div><span>키오스크 주문수</span><b>30</b></div>
-              <div><span>여석</span><b>10</b></div>
+              <div>
+                <span>키오스크 주문수</span><b>30<em class="ex">예시</em></b>
+              </div>
+              <div><span>여석</span><b>10<em class="ex">예시</em></b></div>
             </div>
             <div class="odata" id="statList"></div>
-            <p class="note">실제 상황과 다소 차이가 있을 수 있습니다.</p>
+            <p class="note">키오스크 주문수·여석은 연동 전 예시값이에요.</p>
           </div>
         </div>
         <nav class="nav" data-nav></nav>

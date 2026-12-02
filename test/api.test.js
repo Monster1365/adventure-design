@@ -541,40 +541,53 @@ describe("데이터 무결성", () => {
 });
 
 describe("혼잡도", () => {
-  test("오늘 앱 주문 1건당 1%, 취소 제외, 100%에서 멈춤, 어제 주문은 제외", async () => {
-    const u = await login("crowd-user");
-    const m = await menuByName("공기밥", "중식");
-    const before = (await call("GET", "/api/crowd")).body;
-    assert.equal(before.max, 100);
-    await order(u, [{ menuId: m.id, quantity: 1 }]);
-    await order(u, [{ menuId: m.id, quantity: 3 }]); // 수량이 아니라 주문 건수로 계산
-    const x = await order(u, [{ menuId: m.id, quantity: 1 }]);
-    await cancel(x.body.order.id);
-    const y = await order(u, [{ menuId: m.id, quantity: 1 }]);
-    await sql("UPDATE orders SET ordered_at = now() - interval '2 days' WHERE id = $1", [y.body.order.id]);
-    let after = (await call("GET", "/api/crowd")).body;
-    assert.equal(after.appOrders - before.appOrders, 2);
-    assert.equal(after.percent, Math.min(100, after.appOrders));
-    assert.equal(after.hourly.reduce((s, h) => s + h.count, 0), after.appOrders);
+  test("최근 30분 주문 ÷ 이용 가능 좌석(좌석 × 50%), 취소·30분 지난 주문 제외, 100%에서 멈춤", async () => {
+    const prev = process.env.SEAT_COUNT;
+    process.env.SEAT_COUNT = "20"; // 이용 가능 10석 → 주문 1건당 10%
+    try {
+      const u = await login("crowd-user");
+      const m = await menuByName("공기밥", "중식");
+      const before = (await call("GET", "/api/crowd")).body;
+      assert.equal(before.seatCount, 20);
+      assert.equal(before.capacity, 10);
+      assert.equal(before.windowMinutes, 30);
+      assert.match(before.updatedAt, /^\d\d:\d\d$/);
 
-    // 자정 경계: 어제 23:59(한국 시간) 주문은 빠지고 오늘 00:01 주문은 들어간다
-    const base0 = (await call("GET", "/api/crowd")).body.appOrders;
-    const midnight = "date_trunc('day', now() AT TIME ZONE 'Asia/Seoul')";
-    await sql(
-      `INSERT INTO orders (user_id, total_amount, pay_method, ticket_no, ordered_at) VALUES
-         ($1, 0, '카드결제', 100, (${midnight} - interval '1 minute') AT TIME ZONE 'Asia/Seoul'),
-         ($1, 0, '카드결제', 100, (${midnight} + interval '1 minute') AT TIME ZONE 'Asia/Seoul')`,
-      [u.id],
-    );
-    assert.equal((await call("GET", "/api/crowd")).body.appOrders - base0, 1);
+      await order(u, [{ menuId: m.id, quantity: 1 }]);
+      await order(u, [{ menuId: m.id, quantity: 3 }]); // 수량이 아니라 주문 건수로 계산
+      const x = await order(u, [{ menuId: m.id, quantity: 1 }]);
+      await cancel(x.body.order.id); // 취소 제외
+      const y = await order(u, [{ menuId: m.id, quantity: 1 }]);
+      await sql("UPDATE orders SET ordered_at = now() - interval '31 minutes' WHERE id = $1", [y.body.order.id]); // 30분 지남
 
-    // 100건을 넘어도 100%
-    await sql(
-      "INSERT INTO orders (user_id, total_amount, pay_method, ticket_no) SELECT $1, 0, '카드결제', 100 FROM generate_series(1, 120)",
-      [u.id],
-    );
-    after = (await call("GET", "/api/crowd")).body;
-    assert.ok(after.appOrders > 100);
-    assert.equal(after.percent, 100);
+      let after = (await call("GET", "/api/crowd")).body;
+      assert.equal(after.recentOrders - before.recentOrders, 2);
+      assert.equal(after.percent, Math.min(100, Math.round((after.recentOrders / 10) * 100)));
+      assert.equal(after.slots.reduce((s, x) => s + x.count, 0), after.appOrders);
+      for (const sl of after.slots) assert.equal(sl.percent, Math.min(100, Math.round((sl.count / 10) * 100)));
+
+      // 자정 경계: 오늘 누적(appOrders)은 어제 23:59(한국 시간) 주문을 빼고 오늘 00:01 주문은 센다
+      const base0 = after.appOrders;
+      const midnight = "date_trunc('day', now() AT TIME ZONE 'Asia/Seoul')";
+      await sql(
+        `INSERT INTO orders (user_id, total_amount, pay_method, ticket_no, ordered_at) VALUES
+           ($1, 0, '카드결제', 100, (${midnight} - interval '1 minute') AT TIME ZONE 'Asia/Seoul'),
+           ($1, 0, '카드결제', 100, (${midnight} + interval '1 minute') AT TIME ZONE 'Asia/Seoul')`,
+        [u.id],
+      );
+      assert.equal((await call("GET", "/api/crowd")).body.appOrders - base0, 1);
+
+      // 이용 가능 좌석보다 주문이 많아도 100%
+      await sql(
+        "INSERT INTO orders (user_id, total_amount, pay_method, ticket_no) SELECT $1, 0, '카드결제', 100 FROM generate_series(1, 15)",
+        [u.id],
+      );
+      after = (await call("GET", "/api/crowd")).body;
+      assert.ok(after.recentOrders > 10);
+      assert.equal(after.percent, 100);
+    } finally {
+      if (prev === undefined) delete process.env.SEAT_COUNT;
+      else process.env.SEAT_COUNT = prev;
+    }
   });
 });

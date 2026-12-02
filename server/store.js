@@ -12,7 +12,14 @@ class AppError extends Error {
 }
 
 const SESSION_DAYS = 30;
-const CROWD_MAX = 100; // 혼잡도 100% 에 해당하는 앱 주문 수
+// 혼잡도: 최근 WINDOW 분 주문 수 ÷ 이용 가능 좌석(전체 좌석 × 50%, 한 사람이 두 자리를 쓴다고 봄)
+const CROWD_WINDOW_MIN = 30;
+const SEAT_RATIO = 0.5;
+// 전체 좌석 수는 아직 확인 전이라 SEAT_COUNT 환경변수로 둔다 (기본 200 → 이용 가능 100석)
+const seatCount = () => {
+  const n = Number(process.env.SEAT_COUNT);
+  return Number.isInteger(n) && n > 0 ? n : 200;
+};
 const TZ = "'Asia/Seoul'"; // "오늘"의 기준 시간대
 // 한국 시간 기준 오늘 들어온 주문인지 (매일 자정에 0부터 다시 세는 집계에 사용)
 const isToday = (col) => `(${col} AT TIME ZONE ${TZ})::date = (now() AT TIME ZONE ${TZ})::date`;
@@ -264,23 +271,40 @@ function createStore(pool) {
 
   /* ---------- 혼잡도 ---------- */
 
-  // 오늘(한국 시간) 들어온 앱 주문 수 기준. 주문 1건당 1%, 100건이면 100%. 자정에 0부터 다시 센다.
+  // 혼잡도 = 최근 30분 앱 주문 수 ÷ 이용 가능 좌석. 계산 근거(주문 수·좌석·기준 시각)를 함께 돌려준다.
+  // appOrders 는 오늘(한국 시간) 누적 주문 수로, 자정에 0부터 다시 센다.
   async function crowd() {
-    const today = `${isToday("ordered_at")} AND status <> 'cancelled'`;
-    const { appOrders, hourNow } = await row(
-      `SELECT (SELECT COUNT(*) FROM orders WHERE ${today}) AS "appOrders",
-              EXTRACT(HOUR FROM now() AT TIME ZONE ${TZ})::int AS "hourNow"`,
+    const seats = seatCount();
+    const capacity = Math.max(1, Math.round(seats * SEAT_RATIO));
+    const pct = (n) => Math.min(100, Math.round((n / capacity) * 100));
+    const valid = "status <> 'cancelled'";
+    // 30분 칸 번호 = 시 × 2 + (30분 이후면 1), 한국 시간 기준
+    const slotOf = (col) =>
+      `(EXTRACT(HOUR FROM ${col} AT TIME ZONE ${TZ})::int * 2 + (EXTRACT(MINUTE FROM ${col} AT TIME ZONE ${TZ})::int / ${CROWD_WINDOW_MIN}))`;
+    const head = await row(
+      `SELECT (SELECT COUNT(*) FROM orders WHERE ${valid}
+                 AND ordered_at > now() - make_interval(mins => $1)) AS "recentOrders",
+              (SELECT COUNT(*) FROM orders WHERE ${valid} AND ${isToday("ordered_at")}) AS "appOrders",
+              ${slotOf("now()")} AS "slotNow",
+              to_char(now() AT TIME ZONE ${TZ}, 'HH24:MI') AS "updatedAt"`,
+      [CROWD_WINDOW_MIN],
     );
-    const hourly = await rows(
-      `SELECT EXTRACT(HOUR FROM ordered_at AT TIME ZONE ${TZ})::int AS hour, COUNT(*) AS count
-       FROM orders WHERE ${today} GROUP BY hour ORDER BY hour`,
-    );
+    const slots = (
+      await rows(
+        `SELECT ${slotOf("ordered_at")} AS slot, COUNT(*) AS count
+         FROM orders WHERE ${valid} AND ${isToday("ordered_at")} GROUP BY slot ORDER BY slot`,
+      )
+    ).map((s) => ({ ...s, percent: pct(s.count) }));
     return {
-      appOrders,
-      max: CROWD_MAX,
-      percent: Math.min(100, Math.round((appOrders / CROWD_MAX) * 100)),
-      hourly,
-      hourNow,
+      percent: pct(head.recentOrders),
+      recentOrders: head.recentOrders,
+      windowMinutes: CROWD_WINDOW_MIN,
+      seatCount: seats,
+      capacity,
+      appOrders: head.appOrders,
+      slots,
+      slotNow: head.slotNow,
+      updatedAt: head.updatedAt,
     };
   }
 

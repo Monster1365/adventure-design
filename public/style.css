@@ -2045,3 +2045,26 @@ button.info {
 .odata + .note {
   margin-top: 16px;
 }
+/* 홈: 주문 중심 기본 버튼 */
+.btn.go-order {
+  margin-top: 14px;
+}
+/* 혼잡도: 계산 근거와 예시값 표시 */
+.note.basis {
+  text-align: center;
+  line-height: 1.6;
+  margin-top: 0;
+}
+.ex {
+  font-style: normal;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--amber);
+  background: #fff4e0;
+  border-radius: 6px;
+  padding: 1px 5px;
+  margin-left: 4px;
+  white-space: nowrap;
+  vertical-align: 6px;
+  letter-spacing: 0;
+}
